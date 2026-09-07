@@ -15,9 +15,7 @@ import ContactButton from "../components/ContactButton.astro";
 <Layout>
   <div id="Hero">
     <div id="mask-overlay">
-      <div id="mask-content">
-        <Hero />
-      </div>
+      <Hero />
     </div>
   </div>
   <Photos />
@@ -29,8 +27,8 @@ import ContactButton from "../components/ContactButton.astro";
 </Layout>
 
 <style>
-  .section {
-    height: 100svh;
+  #Hero {
+    height: 100dvh;
   }
 
   #mask-overlay {
@@ -38,23 +36,11 @@ import ContactButton from "../components/ContactButton.astro";
     mask-image: url("../images/Logo.svg");
     mask-repeat: no-repeat;
     mask-position: center;
-    mask-size: 50svh;
+    mask-size: 5dvh;
     -webkit-mask-image: url("../images/Logo.svg");
     -webkit-mask-repeat: no-repeat;
     -webkit-mask-position: center;
-    -webkit-mask-size: 50svh;
-  }
-
-  #logo-overlay {
-    overflow: hidden;
-    mask-image: url("../images/Logo.svg");
-    mask-repeat: no-repeat;
-    mask-position: center;
-    mask-size: contain;
-    -webkit-mask-image: url("../images/Logo.svg");
-    -webkit-mask-repeat: no-repeat;
-    -webkit-mask-position: center;
-    -webkit-mask-size: contain;
+    -webkit-mask-size: 5dvh;
   }
 </style>
 
@@ -67,7 +53,8 @@ import ContactButton from "../components/ContactButton.astro";
   const tl = gsap.timeline({
     ease: "power1.inOut",
     scrollTrigger: {
-      scrub: 1,
+      markers: true,
+      scrub: 0.5,
       trigger: "#Hero",
       start: "top top",
       end: "+=500",
@@ -76,7 +63,7 @@ import ContactButton from "../components/ContactButton.astro";
   });
 
   tl.to("#mask-overlay", {
-    maskSize: "8000svh",
+    maskSize: "7000dvh",
     maskPosition: "center 90% ",
   })
     .to(
@@ -102,5 +89,4 @@ import ContactButton from "../components/ContactButton.astro";
       },
       "<",
     );
- 
 </script>
