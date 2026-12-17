@@ -20,6 +20,8 @@ import { Image } from "astro:assets";
         >
             <button
                 id="book-cta"
+                type="button"
+                aria-label="Book Now on WhatsApp"
                 class="relative z-10 flex items-center justify-center h-30 w-auto aspect-square bg-secondary text-accent rounded-full"
             >
                 <Calendar class="p-2 w-full h-full" />
@@ -39,11 +41,17 @@ import { Image } from "astro:assets";
 <script>
   import { gsap } from "gsap";
 
+  const BOOK_URL = "https://wa.link/cd9e1l";
+
   const strength = 0.6;
   const zone = document.getElementById("book");
   const wrapper = document.getElementById("book-button");
   const cta = document.getElementById("book-cta");
   const label = document.getElementById("book-label");
+
+  const goToBooking = () => {
+    window.open(BOOK_URL, "_blank", "noopener,noreferrer");
+  };
 
   // --- Movimiento magnético ---
   zone?.addEventListener("mousemove", (e) => {
@@ -112,12 +120,32 @@ import { Image } from "astro:assets";
           ease: "power3.out",
         });
 
+        let open = false;
+
         const onEnter = () => tl.play();
         const onLeave = () => tl.reverse();
-        let open = false;
-        const onClick = () => {
-          open = !open;
-          open ? tl.play() : tl.reverse();
+
+        // Con mouse: el hover ya muestra el texto, así que el clic lleva directo al link
+        const onHoverClick = () => goToBooking();
+
+        // En táctil: 1er toque muestra el texto, 2º toque lleva al link
+        const onTouchClick = () => {
+          if (!open) {
+            console.log("primer click")
+            open = true;
+            tl.play();
+          } else {
+            console.log("segundo click")
+            goToBooking();
+          }
+        };
+
+        // Si toca fuera del botón, se vuelve a esconder el texto
+        const onOutsideClick = (e: Event) => {
+          if (open && !cta.contains(e.target as Node)) {
+            open = false;
+            tl.reverse();
+          }
         };
 
         const canHover = window.matchMedia("(hover: hover)").matches;
@@ -125,15 +153,19 @@ import { Image } from "astro:assets";
         if (canHover) {
           cta.addEventListener("mouseenter", onEnter);
           cta.addEventListener("mouseleave", onLeave);
+          cta.addEventListener("click", onHoverClick);
         } else {
-          cta.addEventListener("click", onClick);
+          cta.addEventListener("click", onTouchClick);
+          document.addEventListener("click", onOutsideClick);
         }
 
         // Limpieza al cambiar de breakpoint
         return () => {
           cta.removeEventListener("mouseenter", onEnter);
           cta.removeEventListener("mouseleave", onLeave);
-          cta.removeEventListener("click", onClick);
+          cta.removeEventListener("click", onHoverClick);
+          cta.removeEventListener("click", onTouchClick);
+          document.removeEventListener("click", onOutsideClick);
         };
       },
     );
