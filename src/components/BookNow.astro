@@ -5,169 +5,144 @@ import { Image } from "astro:assets";
 ---
 
 <section id="Book" class="w-full h-screen lg:h-[88dvh] p-4">
+  <div
+    id="book"
+    class="relative flex items-center justify-center w-full h-full overflow-hidden rounded-4xl"
+  >
+    <Image
+    id="BookNowImage"
+      src={BookNowImage}
+      alt="Book Now"
+      class="absolute w-full h-full object-cover "
+    />
     <div
-        id="book"
-        class="relative flex items-center justify-center w-full h-full"
+      id="book-button"
+      class="relative z-10 flex items-center justify-center"
     >
-        <Image
-            src={BookNowImage}
-            alt="Book Now"
-            class="absolute w-full h-full object-cover rounded-4xl"
-        />
-        <div
-            id="book-button"
-            class="relative z-10 flex items-center justify-center"
-        >
-            <button
-                id="book-cta"
-                type="button"
-                aria-label="Book Now on WhatsApp"
-                class="relative z-10 flex items-center justify-center h-30 w-auto aspect-square bg-secondary text-accent rounded-full"
-            >
-                <Calendar class="p-2 w-full h-full" />
-            </button>
-            <h2
-                id="book-label"
-                class="absolute z-0 whitespace-nowrap pointer-events-none
-         top-full left-1/2 mt-4
-         md:top-1/2 md:left-full md:mt-0 md:ml-6"
-            >
-                Book Now
-            </h2>
-        </div>
+      <button
+        id="book-cta"
+        class="relative z-10 flex items-center justify-center h-30 w-auto aspect-square bg-secondary text-accent rounded-full"
+      >
+        <Calendar class="p-2 w-full h-full" />
+      </button>
+      <h2
+        id="book-label"
+        class="absolute z-0 top-1/2 left-1/2 whitespace-nowrap pointer-events-none"
+      >
+        Book Now
+      </h2>
     </div>
+  </div>
 </section>
 
 <script>
   import { gsap } from "gsap";
 
-  const BOOK_URL = "https://wa.link/cd9e1l";
+  const strength = 1;
+  const GAP = 24;        // separación entre botón y texto (px)
+  const THRESHOLD = 0.05; // zona muerta central (5% del tamaño) para evitar parpadeo al cambiar de lado
 
-  const strength = 0.6;
   const zone = document.getElementById("book");
   const wrapper = document.getElementById("book-button");
   const cta = document.getElementById("book-cta");
   const label = document.getElementById("book-label");
 
-  const goToBooking = () => {
-    window.open(BOOK_URL, "_blank", "noopener,noreferrer");
-  };
+  if (zone && wrapper && cta && label) {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const isMobile = () => mq.matches;
 
-  // --- Movimiento magnético ---
-  zone?.addEventListener("mousemove", (e) => {
-    const rect = zone.getBoundingClientRect();
+    // dir = 1  → derecha (desktop) / abajo (móvil)
+    // dir = -1 → izquierda (desktop) / arriba (móvil)
+    let dir = 1;
+    let visible = false;
 
-    const x = gsap.utils.mapRange(rect.left, rect.right, -rect.width / 2, rect.width / 2, e.clientX);
-    const y = gsap.utils.mapRange(rect.top, rect.bottom, -rect.height / 2, rect.height / 2, e.clientY);
+    // Distancia desde el centro del botón hasta el centro del texto
+    const getDist = () =>
+      isMobile()
+        ? cta.offsetHeight / 2 + GAP + label.offsetHeight / 2
+        : cta.offsetWidth / 2 + GAP + label.offsetWidth / 2;
 
-    gsap.to(wrapper, {
-      x: x * strength,
-      y: y * strength,
-      duration: 0.4,
-      ease: "power2.out",
-      overwrite: true,
+    const render = () => {
+      const d = visible ? dir * getDist() : 0;
+      gsap.to(label, {
+        x: isMobile() ? 0 : d,
+        y: isMobile() ? d : 0,
+        opacity: visible ? 1 : 0,
+        duration: 0.5,
+        ease: visible ? "power3.out" : "power3.in",
+        overwrite: "auto",
+      })
+      gsap.to("#BookNowImage", {
+        filter: visible ? "blur(10px)" : "blur(0px)"
+      });
+    };
+
+    // Estado inicial: texto centrado detrás del botón y oculto
+    const reset = () => {
+      visible = false;
+      dir = 1;
+      gsap.set(label, { xPercent: -50, yPercent: -50, x: 0, y: 0, opacity: 0 })
+      gsap.set("#BookNowImage", { filter: "blur(0px)"});
+    };
+    reset();
+    mq.addEventListener("change", reset);
+
+    // --- Movimiento magnético + detección de lado ---
+    zone.addEventListener("mousemove", (e) => {
+      const rect = zone.getBoundingClientRect();
+
+      const x = gsap.utils.mapRange(rect.left, rect.right, -rect.width / 2, rect.width / 2, e.clientX) * strength;
+      const y = gsap.utils.mapRange(rect.top, rect.bottom, -rect.height / 2, rect.height / 2, e.clientY) * strength;
+
+      gsap.to(wrapper, {
+        x,
+        y,
+        duration: 0.4,
+        ease: "power2.out",
+        overwrite: true,
+      });
+
+      // Si el botón está a la derecha (o abajo), el texto sale al lado opuesto
+      const pos = isMobile() ? y : x;
+      const limit = (isMobile() ? rect.height : rect.width) * THRESHOLD;
+
+      let newDir = dir;
+      if (pos > limit) newDir = -1;
+      else if (pos < -limit) newDir = 1;
+
+      if (newDir !== dir) {
+        dir = newDir;
+        if (visible) render(); // si ya está abierto, se reubica al otro lado
+      }
     });
-  });
 
-  zone?.addEventListener("mouseleave", () => {
-    gsap.to(wrapper, {
-      x: 0,
-      y: 0,
-      duration: 0.7,
-      ease: "elastic.out(1, 0.4)",
-      overwrite: true,
+    zone.addEventListener("mouseleave", () => {
+      gsap.to(wrapper, {
+        x: 0,
+        y: 0,
+        duration: 0.7,
+        ease: "elastic.out(1, 0.4)",
+        overwrite: true,
+      });
     });
-  });
 
-  // --- Animación del texto (responsive) ---
-  if (cta && label) {
-    const mm = gsap.matchMedia();
+    // --- Mostrar / ocultar texto ---
+    const canHover = window.matchMedia("(hover: hover)").matches;
 
-    mm.add(
-      {
-        isMobile: "(max-width: 767px)",
-        isDesktop: "(min-width: 768px)",
-      },
-      (context) => {
-        const { isMobile } = context.conditions as { isMobile: boolean };
-
-        // Estado inicial, escondido detrás del botón
-        if (isMobile) {
-          // Centrado horizontal, sale hacia ABAJO
-          gsap.set(label, {
-            xPercent: -50,
-            yPercent: 0,
-            x: 0,
-            y: -(cta.offsetHeight * 0.6),
-            opacity: 0,
-          });
-        } else {
-          // Centrado vertical, sale hacia la DERECHA
-          gsap.set(label, {
-            xPercent: 0,
-            yPercent: -50,
-            x: -(cta.offsetWidth * 0.6),
-            y: 0,
-            opacity: 0,
-          });
-        }
-
-        const tl = gsap.timeline({ paused: true });
-        tl.to(label, {
-          ...(isMobile ? { y: 0 } : { x: 0 }),
-          opacity: 1,
-          duration: 0.5,
-          ease: "power3.out",
-        });
-
-        let open = false;
-
-        const onEnter = () => tl.play();
-        const onLeave = () => tl.reverse();
-
-        // Con mouse: el hover ya muestra el texto, así que el clic lleva directo al link
-        const onHoverClick = () => goToBooking();
-
-        // En táctil: 1er toque muestra el texto, 2º toque lleva al link
-        const onTouchClick = () => {
-          if (!open) {
-            console.log("primer click")
-            open = true;
-            tl.play();
-          } else {
-            console.log("segundo click")
-            goToBooking();
-          }
-        };
-
-        // Si toca fuera del botón, se vuelve a esconder el texto
-        const onOutsideClick = (e: Event) => {
-          if (open && !cta.contains(e.target as Node)) {
-            open = false;
-            tl.reverse();
-          }
-        };
-
-        const canHover = window.matchMedia("(hover: hover)").matches;
-
-        if (canHover) {
-          cta.addEventListener("mouseenter", onEnter);
-          cta.addEventListener("mouseleave", onLeave);
-          cta.addEventListener("click", onHoverClick);
-        } else {
-          cta.addEventListener("click", onTouchClick);
-          document.addEventListener("click", onOutsideClick);
-        }
-
-        // Limpieza al cambiar de breakpoint
-        return () => {
-          cta.removeEventListener("mouseenter", onEnter);
-          cta.removeEventListener("mouseleave", onLeave);
-          cta.removeEventListener("click", onHoverClick);
-          cta.removeEventListener("click", onTouchClick);
-          document.removeEventListener("click", onOutsideClick);
-        };
-      },
-    );
+    if (canHover) {
+      cta.addEventListener("mouseenter", () => {
+        visible = true;
+        render();
+      });
+      cta.addEventListener("mouseleave", () => {
+        visible = false;
+        render();
+      });
+    } else {
+      cta.addEventListener("click", () => {
+        visible = !visible;
+        render();
+      });
+    }
   }
 </script>
