@@ -10,10 +10,10 @@ import { Image } from "astro:assets";
     class="relative flex items-center justify-center w-full h-full overflow-hidden rounded-4xl"
   >
     <Image
-    id="BookNowImage"
+      id="BookNowImage"
       src={BookNowImage}
       alt="Book Now"
-      class="absolute w-full h-full object-cover "
+      class="absolute w-full h-full object-cover"
     />
     <div
       id="book-button"
@@ -21,6 +21,8 @@ import { Image } from "astro:assets";
     >
       <button
         id="book-cta"
+        type="button"
+        aria-label="Book Now on WhatsApp"
         class="relative z-10 flex items-center justify-center h-30 w-auto aspect-square bg-secondary text-accent rounded-full"
       >
         <Calendar class="p-2 w-full h-full" />
@@ -38,111 +40,215 @@ import { Image } from "astro:assets";
 <script>
   import { gsap } from "gsap";
 
+  const BOOK_URL = "https://wa.link/cd9e1l";
+
   const strength = 1;
-  const GAP = 24;        // separación entre botón y texto (px)
+  const GAP = 24; // separación entre botón y texto (px)
   const THRESHOLD = 0.05; // zona muerta central (5% del tamaño) para evitar parpadeo al cambiar de lado
 
   const zone = document.getElementById("book");
   const wrapper = document.getElementById("book-button");
   const cta = document.getElementById("book-cta");
   const label = document.getElementById("book-label");
+  const image = document.getElementById("BookNowImage");
 
-  if (zone && wrapper && cta && label) {
-    const mq = window.matchMedia("(max-width: 767px)");
-    const isMobile = () => mq.matches;
+  const goToBooking = () => {
+    window.open(BOOK_URL, "_blank", "noopener,noreferrer");
+  };
 
-    // dir = 1  → derecha (desktop) / abajo (móvil)
-    // dir = -1 → izquierda (desktop) / arriba (móvil)
-    let dir = 1;
-    let visible = false;
+  if (zone && wrapper && cta && label && image) {
+    const mm = gsap.matchMedia();
 
-    // Distancia desde el centro del botón hasta el centro del texto
-    const getDist = () =>
-      isMobile()
-        ? cta.offsetHeight / 2 + GAP + label.offsetHeight / 2
-        : cta.offsetWidth / 2 + GAP + label.offsetWidth / 2;
+    // Se vuelve a ejecutar (con limpieza previa) cada vez que cambia
+    // el breakpoint o el tipo de puntero (mouse ↔ táctil)
+    mm.add(
+      {
+        isMobile: "(max-width: 767px)",
+        canHover: "(hover: hover)",
+      },
+      (context) => {
+        const { isMobile, canHover } = context.conditions as {
+          isMobile: boolean;
+          canHover: boolean;
+        };
 
-    const render = () => {
-      const d = visible ? dir * getDist() : 0;
-      gsap.to(label, {
-        x: isMobile() ? 0 : d,
-        y: isMobile() ? d : 0,
-        opacity: visible ? 1 : 0,
-        duration: 0.5,
-        ease: visible ? "power3.out" : "power3.in",
-        overwrite: "auto",
-      })
-      gsap.to("#BookNowImage", {
-        filter: visible ? "blur(10px)" : "blur(0px)"
-      });
-    };
+        // dir = 1  → derecha (desktop) / abajo (móvil)
+        // dir = -1 → izquierda (desktop) / arriba (móvil)
+        let dir = 1;
+        let visible = false;
 
-    // Estado inicial: texto centrado detrás del botón y oculto
-    const reset = () => {
-      visible = false;
-      dir = 1;
-      gsap.set(label, { xPercent: -50, yPercent: -50, x: 0, y: 0, opacity: 0 })
-      gsap.set("#BookNowImage", { filter: "blur(0px)"});
-    };
-    reset();
-    mq.addEventListener("change", reset);
+        // ===== Estado inicial (se reaplica en cada cambio de breakpoint) =====
+        gsap.killTweensOf([wrapper, label, image]);
+        gsap.set(wrapper, { x: 0, y: 0 });
+        gsap.set(label, {
+          xPercent: -50,
+          yPercent: -50,
+          x: 0,
+          y: 0,
+          opacity: 0,
+        });
+        gsap.set(image, { filter: "blur(0px)", scale: 1 });
 
-    // --- Movimiento magnético + detección de lado ---
-    zone.addEventListener("mousemove", (e) => {
-      const rect = zone.getBoundingClientRect();
+        // Distancia desde el centro del botón hasta el centro del texto
+        const getDist = () =>
+          isMobile
+            ? cta.offsetHeight / 2 + GAP + label.offsetHeight / 2
+            : cta.offsetWidth / 2 + GAP + label.offsetWidth / 2;
 
-      const x = gsap.utils.mapRange(rect.left, rect.right, -rect.width / 2, rect.width / 2, e.clientX) * strength;
-      const y = gsap.utils.mapRange(rect.top, rect.bottom, -rect.height / 2, rect.height / 2, e.clientY) * strength;
+        const render = () => {
+          const d = visible ? dir * getDist() : 0;
 
-      gsap.to(wrapper, {
-        x,
-        y,
-        duration: 0.4,
-        ease: "power2.out",
-        overwrite: true,
-      });
+          gsap.to(label, {
+            x: isMobile ? 0 : d,
+            y: isMobile ? d : 0,
+            opacity: visible ? 1 : 0,
+            duration: 0.5,
+            ease: visible ? "power3.out" : "power3.in",
+            overwrite: "auto",
+          });
 
-      // Si el botón está a la derecha (o abajo), el texto sale al lado opuesto
-      const pos = isMobile() ? y : x;
-      const limit = (isMobile() ? rect.height : rect.width) * THRESHOLD;
+          // Blur del fondo + leve zoom para que los bordes desenfocados no se vean
+          gsap.to(image, {
+            filter: visible ? "blur(10px)" : "blur(0px)",
+            scale: visible ? 1.08 : 1,
+            duration: 0.5,
+            ease: "power2.out",
+            overwrite: "auto",
+          });
+        };
 
-      let newDir = dir;
-      if (pos > limit) newDir = -1;
-      else if (pos < -limit) newDir = 1;
+        const show = () => {
+          if (visible) return;
+          visible = true;
+          render();
+        };
 
-      if (newDir !== dir) {
-        dir = newDir;
-        if (visible) render(); // si ya está abierto, se reubica al otro lado
-      }
-    });
+        const hide = () => {
+          if (!visible) return;
+          visible = false;
+          render();
+        };
 
-    zone.addEventListener("mouseleave", () => {
-      gsap.to(wrapper, {
-        x: 0,
-        y: 0,
-        duration: 0.7,
-        ease: "elastic.out(1, 0.4)",
-        overwrite: true,
-      });
-    });
+        // Lleva el botón hacia el punto (clientX, clientY) y decide de qué lado sale el texto
+        const moveTo = (
+          clientX: number,
+          clientY: number,
+          duration = 0.4,
+          ease = "power2.out",
+        ) => {
+          const rect = zone.getBoundingClientRect();
 
-    // --- Mostrar / ocultar texto ---
-    const canHover = window.matchMedia("(hover: hover)").matches;
+          // Límite para que el botón no se salga de la imagen
+          const maxX = rect.width / 2 - cta.offsetWidth / 2;
+          const maxY = rect.height / 2 - cta.offsetHeight / 2;
 
-    if (canHover) {
-      cta.addEventListener("mouseenter", () => {
-        visible = true;
-        render();
-      });
-      cta.addEventListener("mouseleave", () => {
-        visible = false;
-        render();
-      });
-    } else {
-      cta.addEventListener("click", () => {
-        visible = !visible;
-        render();
-      });
-    }
+          const x = gsap.utils.clamp(
+            -maxX,
+            maxX,
+            gsap.utils.mapRange(
+              rect.left,
+              rect.right,
+              -rect.width / 2,
+              rect.width / 2,
+              clientX,
+            ) * strength,
+          );
+          const y = gsap.utils.clamp(
+            -maxY,
+            maxY,
+            gsap.utils.mapRange(
+              rect.top,
+              rect.bottom,
+              -rect.height / 2,
+              rect.height / 2,
+              clientY,
+            ) * strength,
+          );
+
+          gsap.to(wrapper, { x, y, duration, ease, overwrite: true });
+
+          // Si el botón está a la derecha (o abajo), el texto sale al lado opuesto
+          const pos = isMobile ? y : x;
+          const limit = (isMobile ? rect.height : rect.width) * THRESHOLD;
+
+          let newDir = dir;
+          if (pos > limit) newDir = -1;
+          else if (pos < -limit) newDir = 1;
+
+          if (newDir !== dir) {
+            dir = newDir;
+            if (visible) render(); // si ya está abierto, se reubica al otro lado
+          }
+        };
+
+        const backToCenter = () => {
+          gsap.to(wrapper, {
+            x: 0,
+            y: 0,
+            duration: 0.7,
+            ease: "elastic.out(1, 0.4)",
+            overwrite: true,
+          });
+          dir = 1;
+        };
+
+        // ===== Listeners =====
+        let cleanup: () => void;
+
+        if (canHover) {
+          // --- Con mouse: el botón sigue al cursor, hover muestra el texto, clic va al link ---
+          const onMove = (e: MouseEvent) => moveTo(e.clientX, e.clientY);
+
+          zone.addEventListener("mousemove", onMove);
+          zone.addEventListener("mouseleave", backToCenter);
+          cta.addEventListener("mouseenter", show);
+          cta.addEventListener("mouseleave", hide);
+          cta.addEventListener("click", goToBooking);
+
+          cleanup = () => {
+            zone.removeEventListener("mousemove", onMove);
+            zone.removeEventListener("mouseleave", backToCenter);
+            cta.removeEventListener("mouseenter", show);
+            cta.removeEventListener("mouseleave", hide);
+            cta.removeEventListener("click", goToBooking);
+          };
+        } else {
+          // --- Táctil ---
+          // Tocar la imagen → el botón va a ese punto (y se esconde el texto si estaba abierto)
+          // Tocar el botón  → 1er toque muestra el texto, 2º toque va al link
+          const onZoneTap = (e: MouseEvent) => {
+            if (cta.contains(e.target as Node)) {
+              if (!visible) show();
+              else goToBooking();
+              return;
+            }
+            hide();
+            moveTo(e.clientX, e.clientY, 0.6, "power3.out");
+          };
+
+          // Tocar fuera de la sección → se esconde el texto y el botón vuelve al centro
+          const onOutsideTap = (e: MouseEvent) => {
+            if (zone.contains(e.target as Node)) return;
+            hide();
+            backToCenter();
+          };
+
+          zone.addEventListener("click", onZoneTap);
+          document.addEventListener("click", onOutsideTap);
+
+          cleanup = () => {
+            zone.removeEventListener("click", onZoneTap);
+            document.removeEventListener("click", onOutsideTap);
+          };
+        }
+
+        // Al cambiar de breakpoint: quitar listeners, detener animaciones y limpiar estilos
+        return () => {
+          cleanup();
+          gsap.killTweensOf([wrapper, label, image]);
+          gsap.set([wrapper, label, image], { clearProps: "all" });
+        };
+      },
+    );
   }
 </script>
